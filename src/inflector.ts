@@ -1,4 +1,10 @@
-import { Rule, DEFAULT_PLURAL, DEFAULT_SINGULAR, DEFAULT_IRREGULAR, DEFAULT_UNCOUNTABLE } from "./rules.js";
+import {
+  Rule, DEFAULT_PLURAL, DEFAULT_SINGULAR, DEFAULT_IRREGULAR, DEFAULT_UNCOUNTABLE,
+  DEFAULT_COMPOUND_IRREGULAR, DEFAULT_COMPOUND_EXCEPTIONS, DEFAULT_COMPOUND_EXCEPTION_SUFFIX,
+} from "./rules.js";
+
+/** The last word of a snake_case / kebab-case / CamelCase / spaced compound. */
+const TAIL = /(?:\p{Lu}?\p{Ll}+|\p{Lu}+)$/u;
 
 // ── Inflector class ────────────────────────────────────────────────────────────
 
@@ -6,10 +12,13 @@ export class Inflector {
   private _plural: Rule[] = [...DEFAULT_PLURAL].reverse();
   private _singular: Rule[] = [...DEFAULT_SINGULAR].reverse();
   private _irregulars = new Map<string, string>(); // singular → plural
+  private _irregularPlurals = new Map<string, string>(); // plural → singular
+  private _compound = new Set<string>(DEFAULT_COMPOUND_IRREGULAR);
+  private _compoundExceptions = new Set<string>(DEFAULT_COMPOUND_EXCEPTIONS);
   private _uncountable = new Set<string>();
 
   constructor() {
-    for (const [s, p] of DEFAULT_IRREGULAR) this._irregulars.set(s.toLowerCase(), p.toLowerCase());
+    for (const [s, p] of DEFAULT_IRREGULAR) this.addIrregular(s, p);
     for (const w of DEFAULT_UNCOUNTABLE) this._uncountable.add(w.toLowerCase());
   }
 
@@ -26,7 +35,12 @@ export class Inflector {
   }
 
   addIrregular(singular: string, plural: string): this {
-    this._irregulars.set(singular.toLowerCase(), plural.toLowerCase());
+    const s = singular.toLowerCase();
+    const p = plural.toLowerCase();
+    const previous = this._irregulars.get(s);
+    if (previous !== undefined) this._irregularPlurals.delete(previous);
+    this._irregulars.set(s, p);
+    this._irregularPlurals.set(p, s);
     return this;
   }
 
@@ -140,23 +154,20 @@ export class Inflector {
   private _applyRules(word: string, type: "plural" | "singular"): string {
     if (!word || !word.trim()) return word;
 
-    const lower = word.toLowerCase();
+    // Uncountables and irregulars are matched against the last word of a
+    // compound, so "old_man", "SalesPerson" and "fried_rice" behave like
+    // "man", "person" and "rice".
+    const match = TAIL.exec(word);
+    const head = match ? word.slice(0, match.index) : "";
+    const tail = match ? match[0] : word;
+    const lower = tail.toLowerCase();
 
     // Uncountable
     if (this._uncountable.has(lower)) return word;
 
     // Irregular
-    if (type === "plural") {
-      for (const [s, p] of this._irregulars) {
-        if (lower === s) return this._matchCase(word, p);
-        if (lower === p) return word;
-      }
-    } else {
-      for (const [s, p] of this._irregulars) {
-        if (lower === p) return this._matchCase(word, s);
-        if (lower === s) return word;
-      }
-    }
+    const irregular = this._applyIrregular(tail, lower, type);
+    if (irregular !== undefined) return head + irregular;
 
     // Rules
     const rules = type === "plural" ? this._plural : this._singular;
@@ -167,6 +178,30 @@ export class Inflector {
     }
 
     return word;
+  }
+
+  /** Returns the inflected tail, or `undefined` when no irregular applies. */
+  private _applyIrregular(tail: string, lower: string, type: "plural" | "singular"): string | undefined {
+    const from = type === "plural" ? this._irregulars : this._irregularPlurals;
+    const to = type === "plural" ? this._irregularPlurals : this._irregulars;
+
+    const whole = from.get(lower);
+    if (whole !== undefined) return this._matchCase(tail, whole);
+    if (to.has(lower)) return tail; // already in the requested form
+
+    if (this._compoundExceptions.has(lower) || DEFAULT_COMPOUND_EXCEPTION_SUFFIX.test(lower)) return undefined;
+
+    for (const singular of this._compound) {
+      const plural = this._irregulars.get(singular);
+      if (plural === undefined) continue;
+      const [source, target] = type === "plural" ? [singular, plural] : [plural, singular];
+      if (lower.endsWith(target)) return tail;
+      if (lower.endsWith(source)) {
+        const stem = tail.slice(0, tail.length - source.length);
+        return stem + (tail === tail.toUpperCase() ? target.toUpperCase() : target);
+      }
+    }
+    return undefined;
   }
 
   /** Preserve the capitalisation of the original when applying a matched form. */

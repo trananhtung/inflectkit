@@ -355,3 +355,82 @@ describe("case preservation", () => {
     expect(pluralize("person")).toBe("people");
   });
 });
+
+// ── regression: issue #6 ──────────────────────────────────────────────────────
+
+describe("issue #6: already-singular / already-plural / compound words", () => {
+  test.each([
+    ["status", "status"], ["bus", "bus"], ["alias", "alias"], ["virus", "virus"],
+    ["octopus", "octopus"], ["axis", "axis"], ["basis", "basis"], ["police", "police"],
+    ["slice", "slice"], ["women", "woman"], ["analysis", "analysis"], ["crisis", "crisis"],
+    ["testis", "testis"], ["statuses", "status"], ["aliases", "alias"], ["viri", "virus"],
+    ["mice", "mouse"], ["lice", "louse"], ["taxes", "tax"], ["faxes", "fax"],
+    ["old_men", "old_man"], ["bar_children", "bar_child"], ["salespeople", "salesperson"],
+    ["sales_people", "sales_person"], ["firemen", "fireman"], ["meta_analyses", "meta_analysis"],
+    ["blouses", "blouse"], ["slices", "slice"], ["houses", "house"],
+  ])("singularize(%s) → %s", (input, expected) => {
+    expect(singularize(input)).toBe(expected);
+  });
+
+  test.each([
+    ["woman", "women"], ["old_man", "old_men"], ["bar_child", "bar_children"],
+    ["salesperson", "salespeople"], ["women", "women"], ["data", "data"],
+    ["octopi", "octopi"], ["blouse", "blouses"], ["mouse", "mice"], ["louse", "lice"],
+    ["mice", "mice"], ["spouse", "spouses"], ["house", "houses"], ["people", "people"],
+    ["children", "children"], ["oxen", "oxen"], ["media", "media"], ["viri", "viri"],
+    ["field_mouse", "field_mice"], ["SalesPerson", "SalesPeople"], ["Woman", "Women"],
+    ["WOMAN", "WOMEN"], ["index", "indices"], ["appendix", "appendices"],
+    ["police", "police"], ["fried_rice", "fried_rice"],
+  ])("pluralize(%s) → %s", (input, expected) => {
+    expect(pluralize(input)).toBe(expected);
+  });
+
+  test("compound irregulars do not hijack unrelated words", () => {
+    for (const [s, p] of [
+      ["human", "humans"], ["German", "Germans"], ["roman", "romans"], ["shaman", "shamans"],
+      ["talisman", "talismans"], ["superhuman", "superhumans"], ["specimen", "specimens"],
+      ["regimen", "regimens"], ["omen", "omens"], ["box", "boxes"], ["fox", "foxes"],
+      ["scow", "scows"], ["mongoose", "mongooses"], ["quota", "quotas"], ["barista", "baristas"],
+    ]) {
+      expect(pluralize(s)).toBe(p);
+      expect(singularize(p)).toBe(s);
+      expect(singularize(s)).toBe(s);
+      expect(pluralize(p)).toBe(p);
+    }
+  });
+
+  test("common singular words ending in -s survive singularize and pluralize with -es", () => {
+    for (const w of ["campus", "bonus", "census", "consensus", "chorus", "circus", "atlas", "canvas", "surplus", "apparatus"]) {
+      expect(singularize(w)).toBe(w);
+      expect(pluralize(w)).toBe(`${w}es`);
+      expect(singularize(`${w}es`)).toBe(w);
+    }
+    for (const w of ["oasis", "emphasis", "synopsis", "hypothesis", "arthritis"]) {
+      expect(singularize(w)).toBe(w);
+    }
+    expect(singularize("menus")).toBe("menu");
+  });
+
+  test("tableize / classify", () => {
+    expect(["Woman", "SalesPerson", "GrandChild"].map((w) => tableize(w)))
+      .toEqual(["women", "sales_people", "grand_children"]);
+    expect(["status", "women", "sales_people"].map((w) => classify(w)))
+      .toEqual(["Status", "Woman", "SalesPerson"]);
+  });
+
+  test("round trip is stable for the default irregulars", () => {
+    for (const [s, p] of [["person", "people"], ["man", "men"], ["child", "children"], ["ox", "oxen"],
+      ["datum", "data"], ["medium", "media"], ["criterion", "criteria"], ["genus", "genera"]]) {
+      expect(pluralize(s)).toBe(p);
+      expect(pluralize(p)).toBe(p);
+      expect(singularize(p)).toBe(s);
+      expect(singularize(s)).toBe(s);
+    }
+  });
+
+  test("user irregulars match the last segment of compound words", () => {
+    const inf = new Inflector().addIrregular("cactus", "cactuses");
+    expect(inf.pluralize("big_cactus")).toBe("big_cactuses");
+    expect(inf.singularize("BigCactuses")).toBe("BigCactus");
+  });
+});
