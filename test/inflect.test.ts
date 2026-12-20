@@ -355,3 +355,120 @@ describe("case preservation", () => {
     expect(pluralize("person")).toBe("people");
   });
 });
+
+// ── regression: issue #6 ──────────────────────────────────────────────────────
+
+describe("issue #6: already-singular / already-plural / compound words", () => {
+  test.each([
+    ["status", "status"], ["bus", "bus"], ["alias", "alias"], ["virus", "virus"],
+    ["octopus", "octopus"], ["axis", "axis"], ["basis", "basis"], ["police", "police"],
+    ["slice", "slice"], ["women", "woman"], ["analysis", "analysis"], ["crisis", "crisis"],
+    ["testis", "testis"], ["statuses", "status"], ["aliases", "alias"], ["viri", "virus"],
+    ["mice", "mouse"], ["lice", "louse"], ["taxes", "tax"], ["faxes", "fax"],
+    ["old_men", "old_man"], ["bar_children", "bar_child"], ["salespeople", "salesperson"],
+    ["sales_people", "sales_person"], ["firemen", "fireman"], ["meta_analyses", "meta_analysis"],
+    ["blouses", "blouse"], ["slices", "slice"], ["houses", "house"],
+  ])("singularize(%s) → %s", (input, expected) => {
+    expect(singularize(input)).toBe(expected);
+  });
+
+  test.each([
+    ["woman", "women"], ["old_man", "old_men"], ["bar_child", "bar_children"],
+    ["salesperson", "salespeople"], ["women", "women"], ["data", "data"],
+    ["octopi", "octopi"], ["blouse", "blouses"], ["mouse", "mice"], ["louse", "lice"],
+    ["mice", "mice"], ["spouse", "spouses"], ["house", "houses"], ["people", "people"],
+    ["children", "children"], ["oxen", "oxen"], ["media", "media"], ["viri", "viri"],
+    ["field_mouse", "field_mice"], ["SalesPerson", "SalesPeople"], ["Woman", "Women"],
+    ["WOMAN", "WOMEN"], ["index", "indices"], ["appendix", "appendices"],
+    ["police", "police"], ["fried_rice", "fried_rice"],
+  ])("pluralize(%s) → %s", (input, expected) => {
+    expect(pluralize(input)).toBe(expected);
+  });
+
+  test("compound irregulars do not hijack unrelated words", () => {
+    for (const [s, p] of [
+      ["human", "humans"], ["German", "Germans"], ["roman", "romans"], ["shaman", "shamans"],
+      ["talisman", "talismans"], ["superhuman", "superhumans"], ["specimen", "specimens"],
+      ["regimen", "regimens"], ["omen", "omens"], ["box", "boxes"], ["fox", "foxes"],
+      ["scow", "scows"], ["mongoose", "mongooses"], ["quota", "quotas"], ["barista", "baristas"],
+    ]) {
+      expect(pluralize(s)).toBe(p);
+      expect(singularize(p)).toBe(s);
+      expect(singularize(s)).toBe(s);
+      expect(pluralize(p)).toBe(p);
+    }
+  });
+
+  test("common singular words ending in -s survive singularize and pluralize with -es", () => {
+    for (const w of ["campus", "bonus", "census", "consensus", "chorus", "circus", "atlas", "canvas", "surplus", "apparatus"]) {
+      expect(singularize(w)).toBe(w);
+      expect(pluralize(w)).toBe(`${w}es`);
+      expect(singularize(`${w}es`)).toBe(w);
+    }
+    for (const w of ["oasis", "emphasis", "synopsis", "hypothesis", "arthritis"]) {
+      expect(singularize(w)).toBe(w);
+    }
+    expect(singularize("menus")).toBe("menu");
+  });
+
+  test("tableize / classify", () => {
+    expect(["Woman", "SalesPerson", "GrandChild"].map((w) => tableize(w)))
+      .toEqual(["women", "sales_people", "grand_children"]);
+    expect(["status", "women", "sales_people"].map((w) => classify(w)))
+      .toEqual(["Status", "Woman", "SalesPerson"]);
+  });
+
+  test("round trip is stable for the default irregulars", () => {
+    for (const [s, p] of [["person", "people"], ["man", "men"], ["child", "children"], ["ox", "oxen"],
+      ["datum", "data"], ["medium", "media"], ["criterion", "criteria"], ["genus", "genera"]]) {
+      expect(pluralize(s)).toBe(p);
+      expect(pluralize(p)).toBe(p);
+      expect(singularize(p)).toBe(s);
+      expect(singularize(s)).toBe(s);
+    }
+  });
+
+  test("user irregulars match the last segment of compound words", () => {
+    const inf = new Inflector().addIrregular("cactus", "cactuses");
+    expect(inf.pluralize("big_cactus")).toBe("big_cactuses");
+    expect(inf.singularize("BigCactuses")).toBe("BigCactus");
+  });
+
+  test("default rules anchored with ^ apply to the last word of a compound", () => {
+    expect(pluralize("old_louse")).toBe("old_lice");
+    expect(singularize("old_axes")).toBe("old_axis");
+    expect(singularize("old_axis")).toBe("old_axis");
+    expect(tableize("OldAxis")).toBe("old_axes");
+    expect(pluralize("ice_box")).toBe("ice_boxes");
+    expect(pluralize("blouse")).toBe("blouses");
+  });
+
+  test("exact registrations for a whole compound win over its last word", () => {
+    const inf = new Inflector()
+      .addIrregular("sales_person", "sales_persons")
+      .addUncountable("red_herring")
+      .addPluralRule(/^big_foo$/i, "big_foos_x");
+    expect(inf.pluralize("sales_person")).toBe("sales_persons");
+    expect(inf.singularize("sales_persons")).toBe("sales_person");
+    expect(inf.pluralize("red_herring")).toBe("red_herring");
+    expect(inf.pluralize("big_foo")).toBe("big_foos_x");
+  });
+
+  test("re-registering an irregular keeps a plural owned by another singular", () => {
+    const inf = new Inflector().addIrregular("persona", "people").addIrregular("person", "persons");
+    expect(inf.singularize("people")).toBe("persona");
+    expect(inf.pluralize("person")).toBe("persons");
+  });
+
+  test("more look-alikes inflect regularly", () => {
+    expect(pluralize("Oman")).toBe("Omans");
+    expect(pluralize("Doberman")).toBe("Dobermans");
+    expect(singularize("Carmen")).toBe("Carmen");
+  });
+
+  test("long CamelCase input is handled in linear time", () => {
+    const started = Date.now();
+    expect(pluralize("a".repeat(200000) + "Person")).toBe("a".repeat(200000) + "People");
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});

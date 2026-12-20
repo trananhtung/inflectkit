@@ -164,6 +164,18 @@ Includes all common English irregulars:
 
 `person → people`, `man → men`, `child → children`, `foot → feet`, `tooth → teeth`, `goose → geese`, `mouse → mice`, `leaf → leaves`, `knife → knives`, `wife → wives`, `life → lives`, `half → halves`, `cactus → cacti`, `focus → foci`, `fungus → fungi`, `analysis → analyses`, `thesis → theses`, `crisis → crises` …
 
+Irregulars and uncountables apply to the last word of a compound, in any casing:
+
+```ts
+pluralize("old_man")        // "old_men"
+pluralize("SalesPerson")    // "SalesPeople"
+pluralize("fried_rice")     // "fried_rice"
+```
+
+`person`, `man` and `child` also apply inside closed compounds (`salesperson → salespeople`, `woman → women`, `grandchild → grandchildren`), while look-alikes such as `human`, `German` or `specimen` inflect regularly.
+
+Words that are already in the requested form are returned unchanged: `singularize("status")` is `"status"` and `pluralize("women")` is `"women"`.
+
 ## Built-in uncountables
 
 `equipment`, `information`, `rice`, `money`, `species`, `series`, `fish`, `sheep`, `deer`, `aircraft`, `news`, `politics`, `physics`, `mathematics` …
