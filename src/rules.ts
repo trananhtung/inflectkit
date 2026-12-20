@@ -120,11 +120,12 @@ export const DEFAULT_COMPOUND_IRREGULAR: string[] = ["person", "man", "child"];
 export const DEFAULT_COMPOUND_EXCEPTIONS: string[] = [
   "human", "german", "roman", "norman", "ottoman", "shaman", "talisman", "caiman", "cayman",
   "brahman", "dragoman", "hetman", "turkoman", "turcoman", "mussulman", "ataman", "atman",
+  "oman", "doberman", "herman",
   "daman", "desman", "dolman", "firman", "leman", "liman", "pullman", "saman", "toman", "zaman",
   "specimen", "regimen", "abdomen", "omen", "acumen", "hymen", "semen", "stamen", "lumen",
   "bitumen", "albumen", "amen", "ramen", "cyclamen", "foramen", "rumen", "gravamen",
   "cerumen", "nomen", "dolmen", "catechumen", "yemen", "culmen", "duramen", "examen",
-  "flamen", "germen", "legumen", "limen", "numen", "putamen", "tegmen",
+  "flamen", "germen", "carmen", "legumen", "limen", "numen", "putamen", "tegmen",
 ];
 
 /** Endings that mark a word as a regular noun even inside a longer word (`"superhuman"`, `"cognomen"`). */

@@ -3,8 +3,20 @@ import {
   DEFAULT_COMPOUND_IRREGULAR, DEFAULT_COMPOUND_EXCEPTIONS, DEFAULT_COMPOUND_EXCEPTION_SUFFIX,
 } from "./rules.js";
 
-/** The last word of a snake_case / kebab-case / CamelCase / spaced compound. */
-const TAIL = /(?:\p{Lu}?\p{Ll}+|\p{Lu}+)$/u;
+const LOWER = /\p{Ll}/u;
+const UPPER = /\p{Lu}/u;
+
+/**
+ * Index where the last word of a snake_case / kebab-case / CamelCase / spaced
+ * compound starts. Scans backwards so the cost is linear in the tail length.
+ */
+function tailStart(word: string): number {
+  let i = word.length;
+  while (i > 0 && LOWER.test(word[i - 1])) i--;
+  if (i < word.length) return i > 0 && UPPER.test(word[i - 1]) ? i - 1 : i;
+  while (i > 0 && UPPER.test(word[i - 1])) i--;
+  return i < word.length ? i : 0;
+}
 
 // ── Inflector class ────────────────────────────────────────────────────────────
 
@@ -38,7 +50,7 @@ export class Inflector {
     const s = singular.toLowerCase();
     const p = plural.toLowerCase();
     const previous = this._irregulars.get(s);
-    if (previous !== undefined) this._irregularPlurals.delete(previous);
+    if (previous !== undefined && this._irregularPlurals.get(previous) === s) this._irregularPlurals.delete(previous);
     this._irregulars.set(s, p);
     this._irregularPlurals.set(p, s);
     return this;
@@ -154,27 +166,35 @@ export class Inflector {
   private _applyRules(word: string, type: "plural" | "singular"): string {
     if (!word || !word.trim()) return word;
 
-    // Uncountables and irregulars are matched against the last word of a
+    // An exact registration for the whole input wins over anything derived
+    // from its last word.
+    const whole = word.toLowerCase();
+    if (this._uncountable.has(whole)) return word;
+    const from = type === "plural" ? this._irregulars : this._irregularPlurals;
+    const to = type === "plural" ? this._irregularPlurals : this._irregulars;
+    const exact = from.get(whole);
+    if (exact !== undefined) return this._matchCase(word, exact);
+    if (to.has(whole)) return word;
+
+    // Otherwise uncountables, irregulars and rules look at the last word of a
     // compound, so "old_man", "SalesPerson" and "fried_rice" behave like
     // "man", "person" and "rice".
-    const match = TAIL.exec(word);
-    const head = match ? word.slice(0, match.index) : "";
-    const tail = match ? match[0] : word;
+    const start = tailStart(word);
+    const head = word.slice(0, start);
+    const tail = word.slice(start);
     const lower = tail.toLowerCase();
 
-    // Uncountable
     if (this._uncountable.has(lower)) return word;
 
-    // Irregular
     const irregular = this._applyIrregular(tail, lower, type);
     if (irregular !== undefined) return head + irregular;
 
-    // Rules
+    // Rules: a rule may match the whole input (custom rules anchored on a full
+    // compound) or just its last word (default rules anchored with ^).
     const rules = type === "plural" ? this._plural : this._singular;
     for (const { regex, replacement } of rules) {
-      if (regex.test(word)) {
-        return word.replace(regex, replacement);
-      }
+      if (regex.test(word)) return word.replace(regex, replacement);
+      if (head && regex.test(tail)) return head + tail.replace(regex, replacement);
     }
 
     return word;

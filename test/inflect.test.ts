@@ -433,4 +433,42 @@ describe("issue #6: already-singular / already-plural / compound words", () => {
     expect(inf.pluralize("big_cactus")).toBe("big_cactuses");
     expect(inf.singularize("BigCactuses")).toBe("BigCactus");
   });
+
+  test("default rules anchored with ^ apply to the last word of a compound", () => {
+    expect(pluralize("old_louse")).toBe("old_lice");
+    expect(singularize("old_axes")).toBe("old_axis");
+    expect(singularize("old_axis")).toBe("old_axis");
+    expect(tableize("OldAxis")).toBe("old_axes");
+    expect(pluralize("ice_box")).toBe("ice_boxes");
+    expect(pluralize("blouse")).toBe("blouses");
+  });
+
+  test("exact registrations for a whole compound win over its last word", () => {
+    const inf = new Inflector()
+      .addIrregular("sales_person", "sales_persons")
+      .addUncountable("red_herring")
+      .addPluralRule(/^big_foo$/i, "big_foos_x");
+    expect(inf.pluralize("sales_person")).toBe("sales_persons");
+    expect(inf.singularize("sales_persons")).toBe("sales_person");
+    expect(inf.pluralize("red_herring")).toBe("red_herring");
+    expect(inf.pluralize("big_foo")).toBe("big_foos_x");
+  });
+
+  test("re-registering an irregular keeps a plural owned by another singular", () => {
+    const inf = new Inflector().addIrregular("persona", "people").addIrregular("person", "persons");
+    expect(inf.singularize("people")).toBe("persona");
+    expect(inf.pluralize("person")).toBe("persons");
+  });
+
+  test("more look-alikes inflect regularly", () => {
+    expect(pluralize("Oman")).toBe("Omans");
+    expect(pluralize("Doberman")).toBe("Dobermans");
+    expect(singularize("Carmen")).toBe("Carmen");
+  });
+
+  test("long CamelCase input is handled in linear time", () => {
+    const started = Date.now();
+    expect(pluralize("a".repeat(200000) + "Person")).toBe("a".repeat(200000) + "People");
+    expect(Date.now() - started).toBeLessThan(500);
+  });
 });
